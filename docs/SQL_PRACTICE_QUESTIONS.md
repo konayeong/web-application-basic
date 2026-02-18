@@ -384,7 +384,14 @@ from orders where total > (select avg(total) from orders);
 **문제 59:** `products` 테이블에서 각 카테고리(`category`)별로 가장 비싼 상품의 카테고리, 이름(`title`), 가격(`price`)을 조회하세요. (서브쿼리 활용)
 
 ```sql
-
+select p.category, p.title, p.price
+from products p
+join (
+    select category, max(price) as max_price
+    from products
+    group by category
+) t
+on p.category = t.category and p.price = t.max_price;
 ```
 
 **문제 60:** `orders` 테이블과 `users` 테이블을 조인하여, 'TX' 주(`state`)에 거주하는 사용자들이 주문한 총 주문 금액(`total`)의 합계를 구하세요.
@@ -406,13 +413,20 @@ on r.product_id = p.id;
 **문제 62:** `orders` 테이블과 `products` 테이블을 조인하여, 주문한 상품의 가격(`price`)이 100달러 이상인 주문들의 주문 ID(`id`)와 상품 이름(`title`)을 조회하세요.
 
 ```sql
+select o.id, p.title
+from orders o
+join products p on o.product_id = p.id
+where p.price >= 100;
 
 ```
 
 **문제 63:** `products`, `orders`, `users` 테이블을 조인하여, 'Affiliate' 경로로 가입한 사용자(`source`)들이 주문한 상품들의 카테고리(`category`)를 중복 없이 조회하세요.
 
 ```sql
-
+select distinct p.category
+from products p join orders o on p.id = o.product_id
+join users u on o.user_id = u.id
+where u.source = 'Affiliate'
 ```
 
 **문제 64:** `users`, `orders`, `products` 테이블을 조인하여, 각 주(`state`)별로 가장 많이 주문된 상품 카테고리(`category`)와 그 주문 건수를 조회하세요.
@@ -424,25 +438,39 @@ on r.product_id = p.id;
 **문제 65:** `products` 테이블과 `reviews` 테이블을 조인하여, 리뷰가 5개 이상 달린 상품의 이름(`title`)과 리뷰 개수를 조회하세요.
 
 ```sql
-
+select title, count(*) as cnt
+from products p join reviews r on p.id = r.product_id
+group by p.id, p.title
+having cnt >= 5;
 ```
 
 **문제 66:** `orders` 테이블과 `users` 테이블을 조인하여, 2018년에 가입한 사용자들이 2019년에 주문한 총 금액(`total`)의 합계를 구하세요.
 
 ```sql
-
+select sum(total)
+from orders o join users u on o.user_id = u.id
+where year(u.created_at) = 2018 and year(o.created_at) = 2019;
 ```
 
 **문제 67:** `products` 테이블에서 상품 평점(`rating`)이 해당 카테고리(`category`)의 평균 평점보다 높은 상품들의 이름(`title`)과 평점(`rating`)을 조회하세요.
 
 ```sql
-
+select p.title, p.rating
+from products p
+where p.rating > (
+    select avg(rating)
+    from products p2
+    where p2.category = p.category
+);
 ```
 
 **문제 68:** `users` 테이블에서 주문 내역(`orders`)이 없는 사용자들의 이메일(`email`)을 조회하세요. (`NOT EXISTS` 활용)
 
 ```sql
-
+select u.email from users u
+where not exists(
+    select * from orders o where o.user_id = u.id
+);
 ```
 
 **문제 69:** `products` 테이블과 `orders` 테이블을 조인하여, 각 벤더(`vendor`)별로 가장 많이 판매된(주문 횟수 기준) 상품의 이름(`title`)을 조회하세요.
@@ -454,37 +482,51 @@ on r.product_id = p.id;
 **문제 70:** `products` 테이블과 `reviews` 테이블을 조인하여, 사용자 'Hudson Borer'가 작성한 리뷰가 있는 상품의 이름(`title`)을 조회하세요.
 
 ```sql
-
+select p.title from products p join reviews r on p.id = r.product_id
+join users u on r.reviewer = u.id
+where u.name = 'Hudson Borer';
 ```
 
 **문제 71:** `users` 테이블에서 'Gizmo' 카테고리 상품을 주문하지 않은 사용자의 ID(`id`)와 이름(`name`)을 조회하세요.
 
 ```sql
-
+select u.id, u.name from users u where not exists(
+    select 1 from orders o join products p on o.product_id = p.id
+    where o.user_id = u.id and p.category = 'Gizmo'
+);
 ```
 
 **문제 72:** `products` 테이블과 `orders` 테이블을 조인하여, 상품 이름(`title`)과 해당 상품을 주문한 사용자 수를 조회하세요. (주문되지 않은 상품도 0으로 표시)
 
 ```sql
-
+select p.title, count(distinct o.user_id) as user_count
+from products p left join orders o on p.id = o.product_id
+group by p.title;
 ```
 
 **문제 73:** `users`, `orders`, `products` 테이블을 조인하여, 각 상품 카테고리(`category`)별로 주문 합계(`total`)가 가장 큰 사용자의 이름을 조회하세요.
 
 ```sql
-
+select p.category, u.name, sum(o.total) as sum_total
+from users u join orders o on u.id = o.user_id
+join products p on o.product_id = p.id
+group by p.category, u.name;
 ```
 
 **문제 74:** `users` 테이블과 `orders` 테이블을 조인하여, 할인율(`discount`)이 0.5 이상인 주문을 한 사용자들이 거주하는 도시(`city`) 목록을 중복 없이 조회하세요.
 
 ```sql
-
+select distinct u.city
+from users u join orders o on u.id = o.user_id
+where o.discount >= 0.5;
 ```
 
 **문제 75:** `products` 테이블과 `reviews` 테이블을 조인하여, 리뷰 본문(`body`)에 'love'라는 단어가 포함된 리뷰를 받은 상품의 이름(`title`)을 조회하세요.
 
 ```sql
-
+select distinct p.title
+from products p join reviews r on p.id = r.product_id
+where r.body like '%love%';
 ```
 
 ## 4. 데이터 변환 및 조건문 (CASE, DATE_FORMAT 등)
@@ -492,31 +534,55 @@ on r.product_id = p.id;
 **문제 76:** `products` 테이블에서 가격(`price`)이 100달러를 초과하면 '고가', 50달러에서 100달러 사이면 '중가', 50달러 미만이면 '저가'로 분류하여 상품 이름(`title`)과 가격, 분류(`price_range`)를 조회하세요.
 
 ```sql
+select p.title, p.price,
+       case
+           when p.price > 100 then '고가'
+           when p.price >= 50 and p.price <= 100 then '중가'
+           else '저가'
+       end as price_range
+from products p;
 
 ```
 
 **문제 77:** `users` 테이블에서 이메일 주소(`email`)의 도메인(예: gmail.com, yahoo.com)만 추출하여, 각 도메인별 사용자 수를 조회하세요.
 
 ```sql
+select substring_index(u.email, '@', -1) as domain,
+       count(*) as user_cnt
+from users u group by domain
+order by user_cnt desc;
 
 ```
 
 **문제 78:** `orders` 테이블에서 주문 날짜(`created_at`)를 'YYYY-MM' 형식으로 변환하여, 월별 주문 건수를 조회하세요.
 
 ```sql
-
+select date_format(o.created_at, '%y-%m') as ym,
+       count(*) as order_cnt
+from orders o group by ym order by ym;
 ```
 
 **문제 79:** `products` 테이블에서 수량(`quantity`)이 100개 이하이면 '재고 부족', 아니면 '정상'으로 표시하여 상품 이름(`title`)과 상태를 조회하세요.
 
 ```sql
-
+select p.title,
+       case
+           when p.quantity <= 100 then '재고 부족'
+           else '정상'
+        end as state
+from products p;
 ```
 
 **문제 80:** `users` 테이블의 각 사용자별로 `orders` 테이블에 주문 내역이 있으면 '구매 고객', 없으면 '일반 고객'으로 분류하여 이름(`name`)과 함께 조회하세요.
 
 ```sql
-
+select u.name,
+       case
+           when count(o.id) > 0 then '구매 고객'
+           else '일반 고객'
+       end as user_type
+from users u left join orders o on u.id = o.user_id
+group by u.name ;
 ```
 
 **문제 81:** `orders` 테이블에서 주문 합계(`total`)를 소수점 첫째 자리에서 반올림하여 주문 ID(`id`)와 함께 조회하세요.
