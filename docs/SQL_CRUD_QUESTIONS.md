@@ -13,31 +13,31 @@ CUD 작업은 테이블의 데이터를 변경하므로, 실습 전후에 `SELEC
 **문제 1:** `users` 테이블에서 모든 사용자의 이름(`name`)과 이메일(`email`)을 조회하세요.
 
 ```sql
-
+select name, email from users;
 ```
 
 **문제 2:** `products` 테이블에서 가격(`price`)이 100달러 이상인 상품의 모든 정보를 조회하세요.
 
 ```sql
-
+select * from products where price >= 100;
 ```
 
 **문제 3:** `reviews` 테이블에서 평점(`rating`)이 5점인 리뷰의 내용(`body`)과 작성자(`reviewer`)를 조회하세요.
 
 ```sql
-
+select body, reviewer from reviews where rating = 5;
 ```
 
 **문제 4:** `orders` 테이블에서 특정 사용자(예: `user_id` = 1)의 주문 내역을 모두 조회하세요.
 
 ```sql
-
+select * from orders where user_id = 1;
 ```
 
 **문제 5:** `products` 테이블에서 각 카테고리(`category`)별 상품 개수를 조회하세요.
 
 ```sql
-
+select category, count(*) from products group by category;
 ```
 
 ---
@@ -46,7 +46,8 @@ CUD 작업은 테이블의 데이터를 변경하므로, 실습 전후에 `SELEC
 
 **문제 6:** `products` 테이블에 새로운 상품을 등록하세요.
 ```sql
-
+insert into products(category, ean, price, rating, title, vendor, created_at)
+values ('Gadget', '1234567890123', 99.99, 5.0, 'Super Smart Watch', 'NHN Academy', NOW());
 ```
 - 카테고리: 'Gadget'
 - EAN: '1234567890123'
@@ -58,7 +59,8 @@ CUD 작업은 테이블의 데이터를 변경하므로, 실습 전후에 `SELEC
 
 **문제 7:** `users` 테이블에 새로운 사용자를 등록하세요.
 ```sql
-
+insert into users(created_at, name, email, address, city, state, password, source) 
+values ('2023-10-01 10:00:00', '홍길동', 'gildong@nhnacademy.com', '광주광역시 동구', 'Gwangju', 'GJ', 'password123', 'Google');
 ```
 - 이름: '홍길동'
 - 이메일: 'gildong@nhnacademy.com'
@@ -71,7 +73,8 @@ CUD 작업은 테이블의 데이터를 변경하므로, 실습 전후에 `SELEC
 
 **문제 8:** `reviews` 테이블에 'Super Smart Watch'(상품 ID는 방금 등록한 ID 혹은 임의의 ID)에 대한 리뷰를 등록하세요.
 ```sql
-
+insert into reviews(created_at, reviewer, rating, body)
+values (now(), '홍길동', 5, '정말 스마트한 시계네요! 대만족입니다.');
 ```
 - 평점: 5
 - 작성자: '홍길동'
@@ -80,7 +83,9 @@ CUD 작업은 테이블의 데이터를 변경하므로, 실습 전후에 `SELEC
 
 **문제 9:** `products` 테이블에 여러 상품을 한 번에 등록하세요.
 ```sql
-
+insert into products(category, ean, price, rating, title, vendor)
+values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
+('Widget', '9876543210988', 12.00, 3.8, 'Small Widget', 'Widget Corp');
 ```
 - 상품 1: ('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp')
 - 상품 2: ('Widget', '9876543210988', 12.00, 3.8, 'Small Widget', 'Widget Corp')
