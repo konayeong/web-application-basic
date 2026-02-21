@@ -323,9 +323,8 @@ select o.id, u.name from orders o join users u on o.user_id = u.id;
 
 ```sql
 select distinct u.email
-from orders o
+from orders o join users u on o.user_id = u.id
 join products p on o.product_id = p.id
-join users u on o.user_id = u.id
 where p.category = 'Gizmo';
 ```
 
@@ -678,7 +677,12 @@ WHERE o.total > a.avg_total;
 **문제 92:** `users`, `orders`, `products`, `reviews` 테이블을 조인하여, 'CA' 주(`state`) 사용자들이 가장 높은 평균 평점(`rating`)을 준 상위 3개 벤더(`vendor`)의 이름과 평균 평점을 조회하세요.
 
 ```sql
-
+select p.vendor, avg(r.rating) as avg_rating
+from users u join orders o on u.id = o.user_id
+join products p on o.product_id = p.id
+join reviews r on p.id = r.product_id
+where u.state = 'CA'
+group by p.vendor order by avg_rating desc limit 3;
 ```
 
 **문제 93:** `orders` 테이블에서 2018년과 2019년의 연도별 총 매출액(`total`의 합계)을 비교하여 조회하세요.
@@ -691,44 +695,71 @@ group by year(created_at);
 
 **문제 94:** `orders` 테이블과 `products` 테이블을 조인하여, 각 상품 카테고리(`category`)별 매출 비중(해당 카테고리 매출 합계 / 전체 매출 합계 * 100)을 구하세요.
 
+(*오류 : ONLY_FULL_GROUP_BY -> NULLIF()*)
 ```sql
-
+select p.category, round(sum(o.total) / NULLIF(MAX(t.total_sales),0) * 100, 2) as sales_percent
+from orders o join products p on o.product_id = p.id
+join (
+    select sum(total) as total_sales from orders
+)t
+group by p.category;
 ```
 
 **문제 95:** `users` 테이블과 `orders` 테이블을 조인하여, 자신의 가입일(`created_at`)로부터 1년 이내에 주문을 한 이력이 있는 사용자의 총 수를 구하세요.
 
 ```sql
-
+select count(distinct u.id) as user_count
+from users u join orders o on u.id = o.user_id
+where o.created_at >= u.created_at
+and o.created_at < date_add(u.created_at, interval 1 year);
 ```
 
 **문제 96:** `products` 테이블과 `reviews` 테이블을 사용하여, 리뷰가 하나라도 달린 상품 중 평균 평점(`rating`)이 3점 미만인 상품의 공급업체(`vendor`) 이름을 중복 없이 조회하세요.
 
 ```sql
-
+select distinct p.vendor
+from products p join reviews r on p.id = r.product_id
+group by p.id, p.vendor having avg(r.rating) < 3;
 ```
 
 **문제 97:** `users` 테이블과 `orders` 테이블을 조인하여, 사용자의 가입 경로(`source`)별 평균 주문 금액(`total`)을 구하고 평균 금액이 높은 순으로 정렬하세요.
 
 ```sql
-
+select u.source, avg(total) as avg_total
+from users u join orders o on u.id = o.user_id
+group by u.source order by avg_total desc;
 ```
 
 **문제 98:** `orders` 테이블에서 동일한 사용자가 동일한 상품을 2번 이상 주문한 경우의 사용자 ID(`user_id`)와 상품 ID(`product_id`), 그리고 주문 횟수를 조회하세요.
 
 ```sql
-
+select o.user_id, o.product_id, count(*) as order_cnt
+from orders o group by user_id, product_id
+having order_cnt >= 2;
 ```
 
 **문제 99:** `products` 테이블에서 가격(`price`)이 가장 높은 상품의 이름(`title`)과, 해당 상품이 속한 카테고리의 평균 가격을 함께 조회하세요.
 
 ```sql
-
+select p.title, round(ca.avg_price, 2) as category_avg
+from products p
+join (
+    select category, avg(price) as avg_price
+    from products
+    group by category
+)ca
+on p.category = ca.category
+where p.price = (select max(price) from products);
 ```
 
 **문제 100:** `orders` 테이블에서 전체 기간 동안 매달 주문을 한 '충성 고객'의 ID(`user_id`)를 조회하세요.
-
+(*전체 기간 : 데이터가 있는 월 기준으로 작성)
 ```sql
-
+select o.user_id
+from orders o
+group by o.user_id
+having count(distinct date_format(o.created_at, '%y-%m')) =
+       (select count(distinct date_format(created_at, '%y-%m')) from orders);
 ```
 
 ## 6. 인덱스 및 검색 성능 최적화 (INDEX)

@@ -92,8 +92,14 @@ values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
 
 **문제 10:** `orders` 테이블에 홍길동 사용자가 'Super Smart Watch'를 2개 구매한 내역을 등록하세요. (필요한 컬럼: `user_id`, `product_id`, `quantity`, `subtotal`, `tax`, `total`, `created_at`)
 
+(* select 결과를 테이블에 넣어야 할 경우 VALUES() 사용 불가*)
 ```sql
-
+insert into orders(user_id, product_id, quantity, subtotal, tax, total, created_at)
+select u.id, p.id,
+       2, (p.price * 2), (p.price * 2) * 0.1,(p.price * 2) * 1.1,
+       now()
+from users u join products p
+where u.name = '홍길동' and p.title = 'Super Smart Watch';
 ```
 
 ---
@@ -103,49 +109,68 @@ values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
 **문제 11:** `products` 테이블에서 'Super Smart Watch' 상품의 가격을 89.99로 인하하세요.
 
 ```sql
-
+update products 
+set price = 89.99 
+where title = 'Super Smart Watch';
 ```
 
 **문제 12:** `users` 테이블에서 '홍길동' 사용자의 주소를 '서울특별시 강남구'로, 도시를 'Seoul'로, 주를 'SL'로 변경하세요.
 
 ```sql
-
+update users 
+set address = '서울특별시 강남구', city = 'Seoul', state = 'SL' 
+where name = '홍길동';
 ```
 
 **문제 13:** `products` 테이블에서 'Widget' 카테고리의 모든 상품 수량(`quantity`)을 현재 수량에서 100개씩 추가하세요.
 
 ```sql
-
+update products 
+set quantity = quantity + 100 
+where category = 'Widget';
 ```
 
 **문제 14:** `reviews` 테이블에서 평점이 1점인 모든 리뷰의 내용을 '불만족스러운 서비스입니다.'로 일괄 수정하세요.
 
 ```sql
-
+update reviews 
+set body = '불만족스러운 서비스입니다.' 
+where rating = 1;
 ```
 
 **문제 15:** `orders` 테이블에서 2023년 이전에 발생한 모든 주문의 할인율(`discount`)을 0.1로 설정하세요.
 
 ```sql
-
+update orders 
+set discount = 0.1 
+where year(created_at) < 2023;
 ```
 
 **문제 16:** `products` 테이블에서 평점(`rating`)이 4.0 이상인 상품들의 가격을 5% 인상하세요.
 
 ```sql
-
+update products 
+set price = price * 1.05 
+where rating >= 4.0;
 ```
 
 **문제 17:** `users` 테이블에서 가입 경로(`source`)가 NULL인 사용자의 가입 경로를 'Unknown'으로 변경하세요.
 
 ```sql
-
+update users 
+set source = 'Unknown' 
+where source is null;
 ```
 
 **문제 18:** `reviews` 테이블에서 특정 상품(예: product_id = 1)에 달린 모든 리뷰의 평점을 1점씩 올리세요. (최대 5점을 넘지 않도록 처리해 보세요.)
 
 ```sql
-
+update reviews
+set rating = case
+    when rating < 5 then rating + 1
+    else 5
+end
+where product_id = 1;
 ```
 
 ---
@@ -155,43 +180,44 @@ values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
 **문제 19:** `reviews` 테이블에서 내용(`body`)이 비어 있는 리뷰를 모두 삭제하세요.
 
 ```sql
-
+delete from reviews where body is null;
 ```
 
 **문제 20:** `products` 테이블에서 등록한 지 5년이 넘은 상품 중 평점(`rating`)이 1.0 미만인 상품을 삭제하세요.
 
 ```sql
-
+delete from products
+where created_at <= date_sub(curdate(), INTERVAL 5 year) and rating < 1.0;
 ```
 
 **문제 21:** `users` 테이블에서 '홍길동' 사용자의 계정을 삭제하세요. (주의: 외래 키 제약 조건이 있다면 관련 데이터 처리가 필요할 수 있습니다.)
 
 ```sql
-
+delete from users where name = '홍길동';
 ```
 
 **문제 22:** `orders` 테이블에서 총 주문 금액(`total`)이 0원인 비정상적인 주문 데이터를 삭제하세요.
 
 ```sql
-
+delete from orders where total = 0;
 ```
 
 **문제 23:** `products` 테이블에서 재고 수량(`quantity`)이 0개인 상품을 모두 삭제하세요.
 
 ```sql
-
+delete from products where quantity = 0;
 ```
 
 **문제 24:** `reviews` 테이블에서 2020년 이전에 작성된 모든 리뷰를 삭제하세요.
 
 ```sql
-
+delete from reviews where year(created_at) < 2020;
 ```
 
 **문제 25:** `products` 테이블에서 이름(`title`)에 'Test'가 포함된 모든 연습용 상품 데이터를 삭제하세요.
 
 ```sql
-
+delete from products where title like '%Test%';
 ```
 
 ## 5. 트랜잭션 및 복합 CRUD (Complex CRUD)
@@ -206,7 +232,7 @@ values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
 
 **문제 27:** 재고가 부족한 상품들을 한꺼번에 재입고 처리하세요.
 ```sql
-
+update products set quantity = 100 where quantity < 10;
 ```
 - 대상: `quantity`가 10개 미만인 모든 상품
 - 작업: 해당 상품들의 `quantity`를 100으로 업데이트
@@ -214,19 +240,33 @@ values('Widget', '9876543210987', 15.50, 4.2, 'Mini Widget', 'Widget Corp'),
 **문제 28:** 특정 기간 동안 리뷰가 한 번도 작성되지 않은 상품들을 비활성화(삭제 대신 카테고리를 'Discontinued'로 변경) 처리하세요.
 
 ```sql
-
+update products p set p.category = 'Discontinued'
+where p.category <> 'Discontinued'
+and not exists(
+    select 1 from reviews r
+    where r.product_id = p.id
+    and r.created_at >= '2018-05-10'
+    and r.created_at < '2018-05-20'
+);
 ```
 
 **문제 29:** 휴면 계정 처리: 최근 1년간 주문 내역이 없는 사용자의 이름을 '휴면 계정'으로, 이메일을 'N/A'로 일괄 수정하세요.
 
 ```sql
-
+update users u set u.name = '휴면 계정', u.email = 'N/A'
+where u.name <> '휴면 계정' and u.email <> 'N/A'
+and not exists(
+    select 1 from orders o
+    where o.user_id = u.id and o.created_at >= date_sub(curdate(), interval 1 year)
+);
 ```
 
 **문제 30:** 중복 데이터 정제: 이메일이 중복된 사용자 중 가입일이 더 늦은 데이터를 삭제하세요.
 
 ```sql
-
+delete u2 from users u1
+join users u2 on u1.email = u2.email
+and u1.created_at < u2.created_at;
 ```
 
 **문제 31:** 연쇄 삭제 시뮬레이션: 특정 사용자를 삭제할 때, 해당 사용자가 작성한 모든 리뷰를 먼저 삭제하는 쿼리를 작성하세요.
