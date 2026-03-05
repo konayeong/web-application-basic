@@ -842,6 +842,15 @@ ORDER BY category, price DESC;
 **문제 112:** `orders` 테이블에서 각 사용자별로 주문 금액 합계의 누적 합계(Cumulative Sum)를 가입일 순으로 조회하세요.
 
 ```sql
+select *
+from (
+         select u.id, u.created_at, sum(o.total) as total
+         from users u
+                  join orders o on u.id = o.user_id
+         group by u.id
+     ) t
+order by created_at;
+
 
 ```
 
@@ -854,31 +863,48 @@ select id, ((select avg(price) from products) - price) as avg_price_gap from pro
 **문제 114:** `orders` 테이블에서 각 달(Month)별로 전월 대비 매출 증감액을 계산하세요. (윈도우 함수 `LAG` 활용)
 
 ```sql
-
+select t.month, t.month_total - lag(t.month_total) over (order by t.month)
+from (
+    select month(created_at) as month, sum(total) as month_total
+    from orders
+    group by month
+     ) t;
 ```
 
 **문제 115:** `products` 테이블에서 각 카테고리 내에서 가격 순위를 매겨 조회하세요.
 
 ```sql
-
+select id, category, price,
+       rank() over (partition by category order by price) as rank_price
+from products;
 ```
 
 **문제 116:** `users` 테이블에서 각 주(state)별 사용자 수의 비율을 전체 사용자 수 대비 백분율로 조회하세요.
 
 ```sql
-
+select state, count(*) / (select count(*) from users) * 100 as per
+from users
+group by state;
 ```
 
 **문제 117:** `reviews` 테이블에서 각 상품별로 평점이 5점인 리뷰의 개수와 해당 상품의 전체 리뷰 개수 대비 비율을 조회하세요.
 
 ```sql
-
+select product_id,
+       sum(rating = 5) / count(*) * 100 as per
+from reviews
+group by product_id;
 ```
 
 **문제 118:** `orders` 테이블에서 주문 금액이 전체 상위 10%에 해당하는 주문들만 조회하세요. (윈도우 함수 `NTILE` 활용)
 
 ```sql
-
+SELECT *
+FROM (
+         SELECT ntile(10) OVER (ORDER BY total DESC) AS top, id, total
+         FROM orders
+     ) t
+WHERE top = 1;
 ```
 
 **문제 119:** `products` 테이블에서 각 카테고리별 평균 가격보다 비싼 상품들의 정보를 조회하되, 윈도우 함수를 사용하여 서브쿼리 없이 작성해 보세요.
@@ -890,13 +916,15 @@ select id, ((select avg(price) from products) - price) as avg_price_gap from pro
 **문제 120:** `users` 테이블에서 가입일로부터 현재까지 며칠이 지났는지 계산하여 조회하세요.
 
 ```sql
-
+select created_at, timestampdiff(day, created_at, curdate()) as date_diff from users;
 ```
 
 **문제 121:** `orders` 테이블에서 사용자별 첫 주문일과 마지막 주문일을 조회하세요.
 
 ```sql
-
+select user_id, min(created_at) as 첫주문, max(created_at) as 마지막주문
+from orders
+group by user_id;
 ```
 
 **문제 122:** `products` 테이블에서 상품명(`title`)의 글자 수가 가장 긴 상품 5개를 조회하세요.
@@ -910,19 +938,26 @@ order by length_title desc limit 5;
 **문제 123:** `orders` 테이블에서 각 요일별 평균 주문 금액을 구하고, 평균 금액이 가장 높은 요일을 찾으세요.
 
 ```sql
-
+select weekday(created_at) as weekDay, avg(total) as avg_total
+from orders
+group by weekDay
+order by avg_total desc limit 1;
 ```
 
 **문제 124:** `reviews` 테이블에서 본문(`body`)에 특수문자나 숫자를 제외한 순수 한글/영문 글자 수만 계산하여 조회하세요. (MySQL의 `REGEXP_REPLACE` 활용 가능 시)
 
 ```sql
-
+select length(regexp_replace(body, '[^a-zA-Z가-힣]', '')) as body_length
+from reviews;
+-- 정규표현식
+-- '[^a-zA-Z가-힣]' : 영문(대소문자)과 한글을 제외(^)한 모든 문자를 찾아 빈 문자열('')로 바꿔줌
 ```
 
 **문제 125:** `users` 테이블에서 이메일 아이디 부분( @ 앞부분 )의 길이를 계산하여 조회하세요.
 
 ```sql
-
+select email, length(substring_index(email, '@', 1)) as email_id
+from users;
 ```
 
 **문제 126:** `orders` 테이블에서 1회 주문 시 2개 이상의 서로 다른 상품을 주문한 주문 건수를 조회하세요.
@@ -934,12 +969,28 @@ order by length_title desc limit 5;
 **문제 127:** `products` 테이블에서 카테고리별로 상품 가격의 중앙값(Median)을 구하는 쿼리를 작성하세요. (MySQL에서는 함수가 없으므로 윈도우 함수 등을 활용)
 
 ```sql
-
+-- SELECT AVG(total) AS median
+-- FROM (
+--          SELECT total,
+--                 ROW_NUMBER() OVER (ORDER BY total) AS row_num,
+--                 COUNT(*) OVER () AS total_count
+--          FROM orders
+--      ) t
+-- -- 행 번호가 중앙(홀수면 딱 중간, 짝수면 중간 두 개)에 위치한 값들을 평균냄
+-- WHERE row_num IN (FLOOR((total_count + 1) / 2), CEIL((total_count + 1) / 2));
 ```
 
 **문제 128:** `orders` 테이블에서 주문한 적이 있는 사용자와 없는 사용자의 비율을 각각 구하세요.
 
 ```sql
+-- 주문한 적이 있는
+select count(distinct u.id) / (select count(*) from users) * 100 as order_exists
+from users u join orders o on u.id = o.user_id;
+
+-- 주문한 적이 없는
+select count(distinct u.id) / (select count(*) from users) * 100 as order_non
+from users u left join orders o on u.id = o.user_id
+where o.id is null;
 
 ```
 
@@ -972,7 +1023,9 @@ select * from orders where total < 100 and discount is null;
 **문제 133:** `users` 테이블에서 주소(`address`)에 'Street'이나 'St'가 포함된 사용자의 수를 조회하세요.
 
 ```sql
-
+select count(*)
+from users
+where address like '%Street%' or address like '%St%';
 ```
 
 **문제 134:** `orders` 테이블에서 주문 금액(`total`)을 10달러 단위로 그룹화하여 빈도수(히스토그램)를 조회하세요.
