@@ -224,7 +224,20 @@ delete from products where title like '%Test%';
 
 **문제 26:** 새로운 사용자가 회원 가입을 하고, 상품을 주문하는 과정을 하나의 트랜잭션으로 처리하는 시나리오를 작성하세요.
 ```sql
+start transaction;
 
+-- 1. 사용자 등록
+insert into users() values ();
+
+-- 2. 주문 생성
+insert into orders() values ();
+
+-- 3. 상품 재고 차감
+update products 
+set quantity = quantity - (select quantity from orders where id = ?) 
+where id = (select product_id from orders where id = ?); -- ? : 2번에서 생성된 주문의 아이디
+
+commit;
 ```
 1. `users` 테이블에 신규 사용자 삽입
 2. 삽입된 사용자의 ID를 사용하여 `orders` 테이블에 주문 내역 삽입
@@ -272,119 +285,155 @@ and u1.created_at < u2.created_at;
 **문제 31:** 연쇄 삭제 시뮬레이션: 특정 사용자를 삭제할 때, 해당 사용자가 작성한 모든 리뷰를 먼저 삭제하는 쿼리를 작성하세요.
 
 ```sql
+start transaction 
 
+delete from reviews where reviwer in (select name from users where id = 1);
+
+delete from users where id = 1;
+
+commit;
 ```
 
 **문제 32:** 대량 가격 조정: 특정 벤더('Widget Corp')의 모든 상품 가격을 현재 가격의 10% 할인가로 수정하세요.
 
 ```sql
-
+update products set price = price * 0.9 where vendor = 'Widget Corp';
 ```
 
 **문제 33:** 평점이 낮은 상품 일괄 처리: 평균 평점이 2.0 미만인 상품들을 조회하여 삭제하세요. (서브쿼리 활용)
 
 ```sql
-
+delete from products
+where id in (
+    select product_id from reviews 
+    group by product_id having avg(rating) < 2.0
+);
 ```
 
 **문제 34:** 조건부 데이터 이동: 'Gizmo' 카테고리의 모든 상품 정보를 가상의 `archived_products` 테이블(구조는 동일)로 복사한 후 원본 테이블에서 삭제하세요.
 
 ```sql
+start transaction 
 
+insert into archived_products
+select * from products where category = 'Gizmo';
+
+delete from prodcuts where category = 'Gizmo';
+
+commit;
 ```
 
 **문제 35:** 실적 기반 데이터 업데이트: 2018년에 가장 많이 주문된 상품의 카테고리를 'Best Seller'로 변경하세요.
 
 ```sql
-
+update products set category = 'Best Seller'
+where id = (
+    select product_id from orders o
+    where year(o.created_at) = 2018
+    group by product_id
+    order by count(*) desc limit 1
+)
 ```
 
 **문제 36:** 비정상 데이터 수정: `orders` 테이블에서 `subtotal` + `tax`가 `total`과 일치하지 않는 데이터들을 찾아 `total`을 올바르게 수정하세요.
 
 ```sql
-
+update orders set total = subtotal + tax where total <> subtotal + tax;
 ```
 
 **문제 37:** 사용자 가입 경로 보정: `email`이 'google.com'으로 끝나지만 `source`가 'Google'이 아닌 경우를 찾아 'Google'로 업데이트하세요.
 
 ```sql
-
+update users set source = 'Google' where email like '%google.com' and source <> 'Google';
 ```
 
 **문제 38:** 리뷰 블라인드 처리: 욕설이나 부적절한 단어(가상으로 'badword'라 가정)가 포함된 리뷰 본문을 '****'로 수정하세요.
 
 ```sql
-
+update reviews set body = '****' where body like '%badword%';
 ```
 
 **문제 39:** 상품 상세 정보 일괄 보강: `products` 테이블의 `ean` 번호가 없는 상품들에 대해 'NO-EAN'이라는 기본값을 채워 넣으세요.
 
 ```sql
-
+update products set ean = 'NO-EAN' where ean is null;
 ```
 
 **문제 40:** 주소 데이터 표준화: `state` 컬럼이 'California'인 경우를 모두 'CA'로 일괄 수정하세요.
 
 ```sql
-
+update users set state = 'CA' where state = 'California';
 ```
 
 **문제 41:** 대량 주문 사용자 등급 업그레이드: 총 주문 금액이 1000달러 이상인 사용자들의 이름 앞에 '[VIP]'를 붙이세요. (CONCAT 활용)
 
 ```sql
-
+update users  set name = concat('[VIP]', name)
+where id in (select user_id from orders
+            group by user_id having sum(total) >= 1000);
 ```
 
 **문제 42:** 오타 수정: 벤더 이름 중 'Senger-Stamm'을 'Senger-Stamm Corp'으로 변경하세요.
 
 ```sql
-
+update products set vendor = 'Senger-Stamm Corp' where vendor = 'Senger-Stamm';
 ```
 
 **문제 43:** 리뷰 작성자 이름 동기화: `users` 테이블에서 이름이 변경된 경우, `reviews` 테이블의 `reviewer` 이름도 함께 업데이트하는 쿼리를 작성하세요.
 
 ```sql
-
+update users u join reviews r on u.name = r.reviewer set r.reviewer = u.name;
 ```
 
 **문제 44:** 장기 재고 상품 할인: 등록된 지 3년이 지났고 재고가 1000개 이상인 상품들의 가격을 20% 할인하세요.
 
 ```sql
-
+update products set price = price * 0.8 where created_at <= date_sub(curdate(), interval 3 year) and quantity >= 1000;
 ```
 
 **문제 45:** 빈 데이터 삭제: `users` 테이블에서 `address`, `city`, `state` 정보가 모두 비어 있는 유령 계정을 삭제하세요.
 
 ```sql
-
+delete from users where address is null and city is null and state is null;
 ```
 
 **문제 46:** 카테고리 통합: 'Gadget' 카테고리와 'Gizmo' 카테고리를 'Electronic' 카테고리로 통합하세요.
 
 ```sql
-
+update products set category = 'Electronic' where category in ('Gadget', 'Gizmo');
 ```
 
 **문제 47:** 주문 취소 시 재고 복구: 특정 주문(예: order_id = 100)을 삭제하면서, 해당 주문에 포함되었던 상품의 재고를 다시 증가시키세요.
 
 ```sql
+start transaction;
 
+update products
+set quantity = quantity + (select quantity from orders where id = 100)
+where id = (select product_id from orders where id = 100);
+
+delete from orders where id = 100;
+
+commit;
 ```
 
 **문제 48:** 대문자 변환: `users` 테이블의 모든 이메일 주소를 소문자로 일괄 변환하세요. (LOWER 함수 활용)
 
 ```sql
-
+select lower(email) from users;
 ```
 
 **문제 49:** 불필요한 공백 제거: `products` 테이블의 `title` 컬럼 앞뒤에 붙은 공백을 제거하세요. (TRIM 함수 활용)
 
 ```sql
-
+select trim(title) from products;
 ```
 
 **문제 50:** 종합 CRUD 시나리오: 1년 이상 활동이 없고 리뷰도 남기지 않은 사용자를 찾아 삭제하고, 삭제된 사용자 수만큼 로그 테이블(가상)에 기록하는 일련의 과정을 고려해 보세요.
 
 ```sql
-
 ```
+1. users 테이블에서 1년 이상 활동 없는 사용자 + 리뷰 없는 사용자 조회
+2. 해당 사용자 COUNT를 logs 테이블에 기록
+3. 같은 조건으로 users 테이블에서 삭제
+4. 전체 작업을 Transaction으로 처리

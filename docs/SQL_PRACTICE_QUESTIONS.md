@@ -42,7 +42,7 @@ select name, email from users where email LIKE '%yahoo.com';
 **문제 6:** `orders` 테이블에서 2018년에 생성된(`created_at` 컬럼 기준) 주문 건의 모든 정보를 조회하세요.
 
 ```sql
-select * from orders where created_at LIKE '2018%';
+select count(*) from orders where YEAR(created_at) = 2018;
 ```
 
 **문제 7:** `products` 테이블에서 상품을 가격(`price`)이 높은 순서대로 정렬하여 상위 5개 상품의 모든 정보를 조회하세요.
@@ -164,7 +164,7 @@ select id, tax from orders where tax > 10;
 **문제 26:** `products` 테이블에 등록된 전체 상품의 개수는 몇 개입니까?
 
 ```sql
-select count(*) from products; // 200개
+select count(*) from products;
 ```
 
 **문제 27:** `products` 테이블에서 각 카테고리(`category`)별 상품 개수를 조회하세요.
@@ -405,7 +405,7 @@ where u.state = 'TX';
 
 ```sql
 select r.id, r.reviewer, p.title
-from reviews r left join products p
+from reviews r join products p
 on r.product_id = p.id;
 ```
 
@@ -767,61 +767,61 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 101:** `users` 테이블에서 이메일(`email`)을 통한 검색 성능을 높이기 위해 `email` 컬럼에 인덱스를 생성하세요.
 
 ```sql
-
+create index email_idx on users(email);
 ```
 
 **문제 102:** `products` 테이블에서 상품명(`title`) 컬럼에 `idx_products_title`이라는 이름으로 인덱스를 생성하세요.
 
 ```sql
-
+create index idx_products_title on products(title); 
 ```
 
 **문제 103:** `orders` 테이블에서 사용자 ID(`user_id`)와 상품 ID(`product_id`)를 동시에 사용하는 조인 쿼리 성능을 높이기 위해 두 컬럼을 묶은 복합 인덱스(Composite Index)를 생성하세요.
 
 ```sql
-
+create index idx on orders(user_id, product_id);
 ```
 
 **문제 104:** `users` 테이블에 생성된 모든 인덱스 정보를 확인하는 쿼리를 작성하세요.
 
 ```sql
-
+show index from users;
 ```
 
 **문제 105:** `products` 테이블에서 가격(`price`)과 평점(`rating`)을 조건으로 하는 검색이 잦을 때 성능을 높이기 위한 복합 인덱스를 생성하세요.
 
 ```sql
-
+create index pr_idx on products(price, rating);
 ```
 
 **문제 106:** `users` 테이블에서 특정 이메일(`email`)의 중복을 방지하고 검색 성능을 높이기 위해 유니크 인덱스(Unique Index)를 생성하세요.
 
 ```sql
-
+create unique index email_idx on users(email);
 ```
 
 **문제 107:** `products` 테이블에서 더 이상 필요하지 않은 `idx_products_title` 인덱스를 삭제하세요.
 
 ```sql
-
+drop index idx_products_title on products;
 ```
 
 **문제 108:** `orders` 테이블에서 주문 날짜(`created_at`) 컬럼에 인덱스를 생성하여 특정 기간 검색 성능을 최적화하세요.
 
 ```sql
-
+create index date_idx on orders(created_at);
 ```
 
 **문제 109:** `reviews` 테이블에서 상품 ID(`product_id`) 컬럼에 인덱스를 생성하여 상품별 리뷰 조회 성능을 높이세요.
 
 ```sql
-
+create index pid_idx on reviews(product_id);
 ```
 
 **문제 110:** 특정 쿼리(예: `SELECT * FROM users WHERE city = 'New York'`)가 인덱스를 타는지 확인하기 위해 실행 계획(Execution Plan)을 확인하는 키워드를 포함하여 쿼리를 작성하세요.
 
 ```sql
-
+explain select * from users where city = 'New York'
 ```
 
 ## 7. 심화 조회 및 윈도우 함수 (Advanced SELECT & Window Functions)
@@ -829,7 +829,14 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 111:** `products` 테이블에서 각 카테고리별로 가격이 가장 높은 상품 상위 3개를 조회하세요. (윈도우 함수 `DENSE_RANK` 활용)
 
 ```sql
-
+SELECT
+    category, title, price
+FROM (
+         SELECT category, title, price, DENSE_RANK() OVER (PARTITION BY category ORDER BY price DESC) AS price_rank
+         FROM products
+     ) t
+WHERE t.price_rank <= 3
+ORDER BY category, price DESC;
 ```
 
 **문제 112:** `orders` 테이블에서 각 사용자별로 주문 금액 합계의 누적 합계(Cumulative Sum)를 가입일 순으로 조회하세요.
@@ -841,7 +848,7 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 113:** `products` 테이블에서 전체 평균 가격과 각 상품 가격의 차이를 계산하여 조회하세요.
 
 ```sql
-
+select id, ((select avg(price) from products) - price) as avg_price_gap from products;
 ```
 
 **문제 114:** `orders` 테이블에서 각 달(Month)별로 전월 대비 매출 증감액을 계산하세요. (윈도우 함수 `LAG` 활용)
@@ -895,7 +902,9 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 122:** `products` 테이블에서 상품명(`title`)의 글자 수가 가장 긴 상품 5개를 조회하세요.
 
 ```sql
-
+select title, length(title) as length_title 
+from products 
+order by length_title desc limit 5;
 ```
 
 **문제 123:** `orders` 테이블에서 각 요일별 평균 주문 금액을 구하고, 평균 금액이 가장 높은 요일을 찾으세요.
@@ -943,13 +952,15 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 130:** `users` 테이블에서 이름이 같은 동명이인이 있는지 확인하고, 있다면 이름과 인원수를 조회하세요.
 
 ```sql
-
+select name, count(*) as same_cnt from users
+group by name
+having same_cnt > 1;
 ```
 
 **문제 131:** `orders` 테이블에서 주문 취소 건을 시뮬레이션하기 위해, 주문 금액(`total`)이 100달러 미만이면서 할인(`discount`)이 없는 주문을 조회하세요.
 
 ```sql
-
+select * from orders where total < 100 and discount is null;
 ```
 
 **문제 132:** `products` 테이블에서 상품 평점(`rating`)이 0.5 단위로 몇 개씩 있는지 분포를 조회하세요. (예: 4.0~4.5 미만, 4.5~5.0 미만 등)
@@ -1015,7 +1026,9 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 142:** `users` 테이블에서 이메일 도메인이 'gmail.com'인 사용자들 중 가장 최근에 가입한 10명을 조회하세요.
 
 ```sql
-
+select * from users 
+where email like '%gmail.com' 
+order by created_at desc limit 10;
 ```
 
 **문제 143:** `reviews` 테이블에서 평점이 3점 이하인 리뷰들만 모아, 상품별로 불만족 리뷰의 비중을 계산하세요.
@@ -1033,7 +1046,10 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 145:** `products` 테이블에서 'Widget' 카테고리 상품 중 'Gizmo' 카테고리의 평균 가격보다 비싼 상품을 조회하세요.
 
 ```sql
-
+select * from products 
+where category = 'Widget' and price > (
+    select avg(price) from products where category = 'Gizmo'
+);
 ```
 
 **문제 146:** `users` 테이블에서 이름(`name`)의 성씨(첫 글자)별 인원수를 조회하세요.
@@ -1075,7 +1091,7 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 152:** `products` 테이블에서 상품명에 'Refined'가 들어간 상품들의 평균 평점을 조회하세요.
 
 ```sql
-
+select avg(rating) from products where title like '%Refined%';
 ```
 
 **문제 153:** `users` 테이블에서 가입 경로별로 가장 많이 가입한 날짜를 조회하세요.
@@ -1123,7 +1139,7 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 160:** `users` 테이블에서 주(state) 이름이 두 글자인(예: CA, NY) 사용자만 조회하세요.
 
 ```sql
-
+select * from users where length(state) = 2;
 ```
 
 **문제 161:** `orders` 테이블에서 각 사용자별로 두 번째 주문을 한 날짜를 조회하세요.
@@ -1147,7 +1163,7 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 164:** `users` 테이블에서 이름에 'and'가 포함된 사용자의 수를 조회하세요.
 
 ```sql
-
+select count(*) from users where name like'%and%';
 ```
 
 **문제 165:** `orders` 테이블에서 평균적으로 한 주문당 몇 종류의 상품이 포함되는지 구하세요. (현재 스키마 구조상 1주문 1상품이므로 1이 나오겠지만 쿼리를 작성해 보세요)
@@ -1165,7 +1181,7 @@ having count(distinct date_format(o.created_at, '%y-%m')) =
 **문제 167:** `users` 테이블에서 도시(city) 이름에 공백이 포함된 도시들을 조회하세요.
 
 ```sql
-
+select distinct city from users where city like '% %';
 ```
 
 **문제 168:** `orders` 테이블에서 매출액 상위 5% 사용자들의 평균 주문 금액을 구하세요.
