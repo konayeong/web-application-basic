@@ -910,7 +910,13 @@ WHERE top = 1;
 **문제 119:** `products` 테이블에서 각 카테고리별 평균 가격보다 비싼 상품들의 정보를 조회하되, 윈도우 함수를 사용하여 서브쿼리 없이 작성해 보세요.
 
 ```sql
-
+select *
+from (
+         select *,
+                avg(price) over(partition by category) as category_avg
+         from products
+     ) t
+where price > t.category_avg;
 ```
 
 **문제 120:** `users` 테이블에서 가입일로부터 현재까지 며칠이 지났는지 계산하여 조회하세요.
@@ -963,7 +969,14 @@ from users;
 **문제 126:** `orders` 테이블에서 1회 주문 시 2개 이상의 서로 다른 상품을 주문한 주문 건수를 조회하세요.
 
 ```sql
-
+select count(*)
+from (
+         select id
+         from orders
+         group by created_at, user_id
+         having count(distinct product_id) >= 2
+     ) t;
+-- order_id는 PK, 그러면 같은 주문을 어떤 필드로 확인 가능 ?
 ```
 
 **문제 127:** `products` 테이블에서 카테고리별로 상품 가격의 중앙값(Median)을 구하는 쿼리를 작성하세요. (MySQL에서는 함수가 없으므로 윈도우 함수 등을 활용)
@@ -997,7 +1010,9 @@ where o.id is null;
 **문제 129:** `products` 테이블에서 벤더(vendor)별 총 매출 기여도(해당 벤더 상품의 총 주문 금액 합계)를 조회하세요.
 
 ```sql
-
+select p.vendor, sum(o.total) as sum_total_by_vendor
+from products p join orders o on p.id = o.product_id
+group by p.vendor;
 ```
 
 **문제 130:** `users` 테이블에서 이름이 같은 동명이인이 있는지 확인하고, 있다면 이름과 인원수를 조회하세요.
@@ -1017,7 +1032,14 @@ select * from orders where total < 100 and discount is null;
 **문제 132:** `products` 테이블에서 상품 평점(`rating`)이 0.5 단위로 몇 개씩 있는지 분포를 조회하세요. (예: 4.0~4.5 미만, 4.5~5.0 미만 등)
 
 ```sql
+select floor(rating * 2) / 2 as rating_range,
+       count(*) as cnt
+from products
 
+group by rating_range
+order by rating_range;
+
+-- rating * 2 : 0.5 단위 구간 시작값
 ```
 
 **문제 133:** `users` 테이블에서 주소(`address`)에 'Street'이나 'St'가 포함된 사용자의 수를 조회하세요.
@@ -1031,49 +1053,75 @@ where address like '%Street%' or address like '%St%';
 **문제 134:** `orders` 테이블에서 주문 금액(`total`)을 10달러 단위로 그룹화하여 빈도수(히스토그램)를 조회하세요.
 
 ```sql
-
+select floor(total/10) * 10 as total_range, count(*) as cnt
+from orders
+group by total_range
+order by total_range;
 ```
 
 **문제 135:** `products` 테이블에서 각 카테고리별로 가장 최근에 등록된(created_at 기준) 상품의 이름과 날짜를 조회하세요.
 
 ```sql
-
+select title, category, created_at
+from (
+         select title,
+                category,
+                created_at,
+                row_number() over(partition by category order by created_at desc) as rn
+         from products
+     ) t
+where rn = 1;
 ```
 
 **문제 136:** `reviews` 테이블에서 같은 사용자가 동일한 상품에 대해 여러 번 리뷰를 남긴 경우를 찾으세요.
 
 ```sql
-
+select reviewer, product_id, count(*) as review_count
+from reviews
+group by reviewer, product_id
+having count(*) > 1;
 ```
 
 **문제 137:** `orders` 테이블에서 특정 기간(예: 2019-06-01 ~ 2019-08-31) 동안의 주말(토, 일) 주문 건수만 조회하세요.
 
 ```sql
-
+select *
+from orders
+where  (created_at between '2019-06-01' and '2019-08-31')
+    and (weekday(created_at) = 5 or weekday(created_at) = 6);
 ```
 
 **문제 138:** `products` 테이블에서 상품 설명(`title`)에 카테고리 이름이 포함된 상품을 조회하세요.
 
 ```sql
+SELECT *
+FROM products
+WHERE title LIKE CONCAT('%', category, '%');
 
 ```
 
 **문제 139:** `users` 테이블에서 생년월일(`birth_date`) 컬럼을 활용해 연령대별(20대, 30대 등) 사용자 수를 조회하세요.
 
 ```sql
-
+SELECT
+    FLOOR((DATE_FORMAT(NOW(), '%Y') - DATE_FORMAT(birth_date, '%Y')) / 10) * 10 AS age_group,
+    COUNT(*) AS count
+FROM users
+GROUP BY age_group;
 ```
 
 **문제 140:** `orders` 테이블에서 세금(`tax`)이 주문 금액(`subtotal`)의 몇 퍼센트인지 계산하여 평균적인 세율을 구하세요.
 
 ```sql
-
+select avg(tax/subtotal * 100) from orders;
 ```
 
 **문제 141:** `products` 테이블에서 가격이 두 번째로 높은 상품을 조회하세요. (OFFSET 활용)
 
 ```sql
-
+select *
+from products
+order by price desc limit 1 offset 1;
 ```
 
 **문제 142:** `users` 테이블에서 이메일 도메인이 'gmail.com'인 사용자들 중 가장 최근에 가입한 10명을 조회하세요.
@@ -1087,13 +1135,20 @@ order by created_at desc limit 10;
 **문제 143:** `reviews` 테이블에서 평점이 3점 이하인 리뷰들만 모아, 상품별로 불만족 리뷰의 비중을 계산하세요.
 
 ```sql
+select product_id,
+       sum(rating <= 3) / count(*) * 100 as per
+from reviews
+group by product_id;
 
+-- sum(rating <= 3) == sum(case when rating <=3 then 1 else 0 end)
 ```
 
 **문제 144:** `orders` 테이블에서 분기별(Q1, Q2, Q3, Q4) 총 매출액을 조회하세요.
 
 ```sql
-
+select quarter(created_at) as quarter, sum(total)
+from orders
+group by quarter;
 ```
 
 **문제 145:** `products` 테이블에서 'Widget' 카테고리 상품 중 'Gizmo' 카테고리의 평균 가격보다 비싼 상품을 조회하세요.
@@ -1114,31 +1169,49 @@ where category = 'Widget' and price > (
 **문제 147:** `orders` 테이블에서 결제 수단이 없으므로 가상으로 `total`이 200달러 이상이면 'VIP 결제', 아니면 '일반 결제'라고 표시하고 각각의 건수를 조회하세요.
 
 ```sql
+select
+    case
+        when total >= 200 then 'VIP 결제'
+        else '일반 결제'
+        end as pay_title,
+    count(*)
+from orders
+group by pay_title;
 
 ```
 
 **문제 148:** `products` 테이블에서 재고(`quantity`)가 가장 적은 카테고리 순으로 정렬하세요.
 
 ```sql
-
+select category, sum(quantity) as sum_quantity
+from products group by category
+order by sum_quantity;
 ```
 
 **문제 149:** `reviews` 테이블에서 작성일시(`created_at`)의 시간대별(0-23시) 리뷰 작성 건수를 조회하세요.
 
 ```sql
-
+select hour(created_at), count(*)
+from reviews
+group by hour(created_at)
+order by hour(created_at);
 ```
 
 **문제 150:** `users` 테이블에서 위도(`latitude`)와 경도(`longitude`) 정보를 이용해 북반구에 위치한 사용자의 수를 조회하세요. (위도 > 0)
 
 ```sql
-
+select count(*)
+from users
+where latitude > 0;
 ```
 
 **문제 151:** `orders` 테이블에서 각 사용자별로 총 주문 횟수와 평균 주문 간격(첫 주문일과 마지막 주문일 사이의 기간 / 주문 횟수)을 구하세요.
 
 ```sql
-
+select user_id, count(*) as order_cnt,
+       datediff(max(created_at), min(created_at)) / count(*) as diff
+from orders
+group by user_id;
 ```
 
 **문제 152:** `products` 테이블에서 상품명에 'Refined'가 들어간 상품들의 평균 평점을 조회하세요.
@@ -1150,43 +1223,75 @@ select avg(rating) from products where title like '%Refined%';
 **문제 153:** `users` 테이블에서 가입 경로별로 가장 많이 가입한 날짜를 조회하세요.
 
 ```sql
-
+select source, order_date, signup_cnt
+from (
+         select source,
+                date(created_at) as order_date,
+                count(*) as signup_cnt,
+                rank() over(partition by source order by count(*) desc) as rnk
+         from users
+         group by source, order_date
+     ) t
+where rnk = 1;
 ```
 
 **문제 154:** `orders` 테이블에서 연도별, 월별 매출 합계를 구하되, `WITH ROLLUP`을 사용하여 소계와 총계를 함께 표시하세요.
 
 ```sql
+-- 연도별
+select year(created_at), count(*)
+from orders
+group by year(created_at) with rollup;
 
+-- 월별
+select month(created_at), count(*)
+from orders
+group by month(created_at) with rollup;
 ```
 
 **문제 155:** `products` 테이블에서 카테고리별로 가격이 100달러 이상인 상품의 비율을 구하세요.
 
 ```sql
-
+SELECT
+    category,
+    COUNT(CASE WHEN price >= 100 THEN 1 END) / COUNT(*) * 100 AS ratio
+FROM products
+GROUP BY category;
 ```
 
 **문제 156:** `reviews` 테이블에서 본문에 'good', 'excellent', 'great' 등 긍정적인 단어가 포함된 리뷰의 개수를 조회하세요.
 
 ```sql
-
+select count(*)
+from reviews
+where body regexp ('good' | 'excellent' | 'great');
 ```
 
 **문제 157:** `users` 테이블에서 가입한 지 1년이 넘었지만 주문 내역이 없는 사용자를 조회하세요.
 
 ```sql
-
+select u.id, u.name, u.created_at
+from users u left join orders o on u.id = o.user_id
+where o.id is null and
+      u.created_at < date_sub(curdate(), interval 1 year);
 ```
 
 **문제 158:** `orders` 테이블에서 상품별로 판매된 총 수량의 순위를 매기되, 동일 순위가 있을 경우 다음 순위를 건너뛰는 방식으로 조회하세요. (`RANK` 함수 활용)
 
 ```sql
-
+select product_id,
+       count(*) as cnt,
+       rank() over (order by count(*) desc) as rnk
+from orders
+group by product_id;
 ```
 
 **문제 159:** `products` 테이블에서 카테고리 이름의 알파벳 순서대로 상품을 정렬하되, 각 카테고리 내에서는 평점이 높은 순으로 조회하세요.
 
 ```sql
-
+select *
+from products
+order by category, rating desc;
 ```
 
 **문제 160:** `users` 테이블에서 주(state) 이름이 두 글자인(예: CA, NY) 사용자만 조회하세요.
@@ -1198,19 +1303,46 @@ select * from users where length(state) = 2;
 **문제 161:** `orders` 테이블에서 각 사용자별로 두 번째 주문을 한 날짜를 조회하세요.
 
 ```sql
-
+SELECT user_id, created_at
+FROM (
+         SELECT
+             user_id,
+             created_at,
+             ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at) as rn
+         FROM orders
+     ) t
+WHERE rn = 2;
 ```
 
 **문제 162:** `products` 테이블에서 'EAN' 번호의 첫 3자리를 국가 코드로 가정하고, 국가 코드별 상품 개수를 조회하세요.
 
 ```sql
-
+select substring(ean,1,3) as ean_first, count(*)
+from products
+group by ean_first;
 ```
 
 **문제 163:** `reviews` 테이블에서 평점이 5점인 리뷰가 가장 많은 상품 상위 5개를 조회하세요.
 
 ```sql
+select product_id, count(*) as order_cnt
+from (
+    select * from reviews where rating = 5
+     )t
+group by product_id
+order by order_cnt desc limit 5;
 
+-- ROW_NUMBER()
+select product_id, order_cnt
+from (
+         select product_id,
+                count(*) as order_cnt,
+                row_number() over (order by count(*) desc) as rn
+         from reviews
+         where rating = 5
+         group by product_id
+     ) t
+where rn <= 5;
 ```
 
 **문제 164:** `users` 테이블에서 이름에 'and'가 포함된 사용자의 수를 조회하세요.
@@ -1228,7 +1360,9 @@ select count(*) from users where name like'%and%';
 **문제 166:** `products` 테이블에서 가격에서 소수점 부분을 제외한 금액이 짝수인 상품만 조회하세요.
 
 ```sql
-
+select *
+from products
+where floor(price) % 2 = 0;
 ```
 
 **문제 167:** `users` 테이블에서 도시(city) 이름에 공백이 포함된 도시들을 조회하세요.
@@ -1246,7 +1380,9 @@ select distinct city from users where city like '% %';
 **문제 169:** `products` 테이블에서 각 벤더(vendor)가 취급하는 카테고리의 개수를 조회하세요.
 
 ```sql
-
+select vendor, count(category) as category
+from products
+group by vendor;
 ```
 
 **문제 170:** `reviews` 테이블에서 본문의 단어 개수를 대략적으로 추정하여 조회하세요. (공백의 개수 + 1)
